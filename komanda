@@ -1,6 +1,0 @@
-Get-ChildItem -Recurse -File -Include *.html,*.css,*.js,*.jsx,*.ts,*.tsx,*.py,*.php |
-Where-Object { $_.FullName -notmatch '\\(node_modules|\.git|dist|build)\\' } |
-ForEach-Object {
-    "`n`n========== $($_.FullName) ==========`n"
-    Get-Content $_.FullName -Raw
-} | Out-File "svi_kodovi.txt" -Encoding utf8
