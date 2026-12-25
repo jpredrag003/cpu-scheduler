@@ -1,189 +1,92 @@
 
-/* ==========================================
-   CPU SCHEDULING SIMULATOR
-   js/rendering/gantt.js
-   ========================================== */
+"use strict";
 
-import { t } from "../i18n.js";
-import { processes } from "../state.js";
+import {
+    getProcessColor,
+    getContrastText
+} from "../utils/colors.js";
 
-const PROCESS_COLORS = [
-    "#6366f1",
-    "#f43f5e",
-    "#10b981",
-    "#8b5cf6",
-    "#f59e0b",
-    "#06b6d4",
-    "#ec4899",
-    "#64748b",
-    "#14b8a6",
-    "#f97316"
-];
+import {
+    getTranslation
+} from "../services/i18n.js";
 
-/* ---------- STABILNE BOJE PROCESA ---------- */
+import {
+    clamp,
+    createElement
+} from "../utils/helpers.js";
 
-function getProcessColor(processId) {
-    const match = String(processId).match(/\d+/);
+/* =========================================
+   ZOOM SETTINGS
+   ========================================= */
 
-    const index = match
-        ? Math.max(0, Number(match[0]) - 1)
-        : 0;
+let currentZoom = 1;
 
-    return PROCESS_COLORS[index % PROCESS_COLORS.length];
+const MIN_ZOOM = 0.5;
+const MAX_ZOOM = 4;
+
+const MIN_SCALE = 2;
+const MAX_SCALE = 70;
+
+const MAX_TIMELINE_WIDTH = 12000;
+
+const LABEL_WIDTH = 125;
+
+export function getCurrentZoom() {
+    return currentZoom;
 }
 
-/* ---------- POMOĆNE FUNKCIJE ---------- */
-
-function createElement(tag, className, text = "") {
-    const element = document.createElement(tag);
-
-    if (className) {
-        element.className = className;
-    }
-
-    if (text !== "") {
-        element.textContent = text;
-    }
-
-    return element;
+export function setZoom(value) {
+    currentZoom = clamp(
+        value,
+        MIN_ZOOM,
+        MAX_ZOOM
+    );
 }
 
-function getAllSegments(timelines) {
-    return Object.values(timelines || {}).flat();
-}
+/* =========================================
+   CALCULATE SAFE SCALE
+   ========================================= */
 
-/* ---------- PRAZAN DIJAGRAM ---------- */
+function calculateScale(endTime) {
 
-function renderEmptyGantt(container) {
-    container.innerHTML = "";
+    const desiredScale = 30 * currentZoom;
 
-    const message = createElement(
-        "p",
-        "gantt-empty-message",
-        t("noGanttData")
+    const safeScale = Math.min(
+        desiredScale,
+        MAX_TIMELINE_WIDTH / Math.max(endTime, 1)
     );
 
-    container.appendChild(message);
-}
-
-/* ---------- LEGENDA ---------- */
-
-function renderLegend(container, processIds) {
-    const legend = createElement(
-        "div",
-        "gantt-legend"
+    return Math.max(
+        Math.min(MIN_SCALE, MAX_TIMELINE_WIDTH / Math.max(endTime, 1)),
+        Math.min(MAX_SCALE, safeScale)
     );
-
-    processIds.forEach(id => {
-        const item = createElement(
-            "div",
-            "legend-item"
-        );
-
-        const colorBox = createElement(
-            "span",
-            "legend-color"
-        );
-
-        colorBox.style.backgroundColor =
-            getProcessColor(id);
-
-        const label = createElement(
-            "span",
-            "",
-            id
-        );
-
-        item.append(colorBox, label);
-        legend.appendChild(item);
-    });
-
-    container.appendChild(legend);
 }
 
-/* ---------- VREMENSKA OSA ---------- */
+/* =========================================
+   GANTT PROCESS BLOCK
+   ========================================= */
 
-function renderTimelineAxis(wrapper, endTime, scale) {
-    const axis = createElement(
-        "div",
-        "gantt-timeline-axis"
-    );
-
-    const step = endTime <= 50
-        ? 1
-        : Math.ceil(endTime / 50);
-
-    for (let time = 0; time <= endTime; time += step) {
-        const marker = createElement(
-            "span",
-            "axis-marker",
-            String(time)
-        );
-
-        marker.style.left = `${time * scale}px`;
-
-        axis.appendChild(marker);
-    }
-
-    if (endTime % step !== 0) {
-        const marker = createElement(
-            "span",
-            "axis-marker",
-            String(endTime)
-        );
-
-        marker.style.left = `${endTime * scale}px`;
-
-        axis.appendChild(marker);
-    }
-
-    wrapper.appendChild(axis);
-}
-
-/* ---------- MREŽA ---------- */
-
-function renderGrid(wrapper, endTime, scale) {
-    const grid = createElement(
-        "div",
-        "gantt-chart-grid"
-    );
-
-    const step = endTime <= 50
-        ? 1
-        : Math.ceil(endTime / 50);
-
-    for (let time = 0; time <= endTime; time += step) {
-        const line = createElement(
-            "div",
-            "grid-line"
-        );
-
-        line.style.left = `${time * scale}px`;
-
-        grid.appendChild(line);
-    }
-
-    wrapper.appendChild(grid);
-}
-
-/* ---------- BLOK PROCESA ---------- */
-
-function createProcessBlock(segment, scale) {
-    const duration = segment.end - segment.start;
+function createGanttBlock(segment, scale) {
 
     const block = createElement(
         "div",
         "gantt-block"
     );
 
-    block.style.width = `${duration * scale}px`;
-    block.style.minWidth = "0";
-    block.style.flexShrink = "0";
+    const color = getProcessColor(segment.id);
 
-    block.style.backgroundColor =
-        getProcessColor(segment.id);
+    const duration = Math.max(
+        0,
+        segment.end - segment.start
+    );
 
-    block.style.left = `${segment.start * scale}px`;
+    block.style.width =
+        `${duration * scale}px`;
+
+    block.style.backgroundColor = color;
+
+    block.style.color =
+        getContrastText(color);
 
     const name = createElement(
         "b",
@@ -199,42 +102,210 @@ function createProcessBlock(segment, scale) {
 
     block.append(name, time);
 
-    block.title = `${segment.id}: ${segment.start} - ${segment.end}`;
-
-    block.setAttribute("role", "img");
-
-    block.setAttribute(
-        "aria-label",
-        `${segment.id}, ${segment.start} - ${segment.end}`
-    );
+    block.title =
+        `${segment.id}: ${segment.start} - ${segment.end}`;
 
     return block;
 }
 
-/* ---------- PRAZAN INTERVAL ---------- */
+/* =========================================
+   IDLE BLOCK
+   ========================================= */
 
-function createIdleBlock(start, end, scale) {
-    const duration = end - start;
+function createIdleBlock(duration, scale) {
 
     const block = createElement(
         "div",
-        "gantt-block gantt-empty"
+        "gantt-block gantt-empty",
+        getTranslation("idle")
     );
 
-    block.style.width = `${duration * scale}px`;
-    block.style.minWidth = "0";
-    block.style.flexShrink = "0";
+    block.style.width =
+        `${duration * scale}px`;
 
-    block.style.left = `${start * scale}px`;
-
-    block.textContent = t("idle");
+    block.title =
+        `${getTranslation("idle")}: ${duration}`;
 
     return block;
 }
 
-/* ---------- RED PROCESORA ---------- */
+/* =========================================
+   LEGEND
+   ========================================= */
 
-function renderCpuRow(container, cpuName, segments, endTime, scale) {
+function createLegend(ids) {
+
+    const legend = createElement(
+        "div",
+        "gantt-legend"
+    );
+
+    ids.forEach(id => {
+
+        const item = createElement(
+            "div",
+            "legend-item"
+        );
+
+        const color = createElement(
+            "span",
+            "legend-color"
+        );
+
+        color.style.backgroundColor =
+            getProcessColor(id);
+
+        const label = createElement(
+            "span",
+            "",
+            id
+        );
+
+        item.append(color, label);
+
+        legend.appendChild(item);
+    });
+
+    return legend;
+}
+
+/* =========================================
+   ZOOM CONTROLS
+   ========================================= */
+
+function createZoomControls(onZoomChange) {
+
+    const controls = createElement(
+        "div",
+        "gantt-controls"
+    );
+
+    const zoomOut = createElement(
+        "button",
+        "",
+        "− " + getTranslation("zoomOut")
+    );
+
+    zoomOut.type = "button";
+
+    zoomOut.addEventListener("click", () => {
+
+        onZoomChange(
+            clamp(
+                currentZoom - 0.25,
+                MIN_ZOOM,
+                MAX_ZOOM
+            )
+        );
+
+    });
+
+    const label = createElement(
+        "span",
+        "zoom-label",
+        `${getTranslation("zoom")}: ${Math.round(currentZoom * 100)}%`
+    );
+
+    const zoomIn = createElement(
+        "button",
+        "",
+        "+ " + getTranslation("zoomIn")
+    );
+
+    zoomIn.type = "button";
+
+    zoomIn.addEventListener("click", () => {
+
+        onZoomChange(
+            clamp(
+                currentZoom + 0.25,
+                MIN_ZOOM,
+                MAX_ZOOM
+            )
+        );
+
+    });
+
+    controls.append(
+        zoomOut,
+        label,
+        zoomIn
+    );
+
+    return controls;
+}
+
+
+/* =========================================
+   TIMELINE
+   ========================================= */
+
+function createTimeline(endTime, scale) {
+
+    const timeline = createElement(
+        "div",
+        "gantt-timeline"
+    );
+
+    timeline.style.width =
+        `${endTime * scale}px`;
+
+    timeline.style.marginLeft =
+        `${LABEL_WIDTH}px`;
+
+    const maxMarkers = 100;
+
+    const step = Math.max(
+        1,
+        Math.ceil(endTime / maxMarkers)
+    );
+
+    for (
+        let time = 0;
+        time <= endTime;
+        time += step
+    ) {
+
+        const marker = createElement(
+            "span",
+            "gantt-timeline-marker",
+            String(time)
+        );
+
+        marker.style.left =
+            `${time * scale}px`;
+
+        timeline.appendChild(marker);
+    }
+
+    if (endTime % step !== 0) {
+
+        const marker = createElement(
+            "span",
+            "gantt-timeline-marker",
+            String(endTime)
+        );
+
+        marker.style.left =
+            `${endTime * scale}px`;
+
+        timeline.appendChild(marker);
+    }
+
+    return timeline;
+}
+
+/* =========================================
+   CPU ROW
+   ========================================= */
+
+function createCpuRow(
+    cpuName,
+    segments,
+    endTime,
+    scale
+) {
+
     const row = createElement(
         "div",
         "cpu-row"
@@ -243,155 +314,200 @@ function renderCpuRow(container, cpuName, segments, endTime, scale) {
     const label = createElement(
         "div",
         "cpu-label",
-        `💻 ${cpuName}`
+        cpuName
     );
-
-    const wrapper = createElement(
-        "div",
-        "gantt-track-wrapper"
-    );
-
-    const trackWidth = endTime * scale;
-
-    wrapper.style.overflowX = "auto";
-
-    wrapper.style.width = "100%";
-
-    wrapper.style.position = "relative";
-
-    renderGrid(wrapper, endTime, scale);
 
     const chart = createElement(
         "div",
         "gantt-chart"
     );
 
-    chart.style.width = `${trackWidth}px`;
-    chart.style.minWidth = `${trackWidth}px`;
-    chart.style.height = "50px";
-    chart.style.position = "relative";
-    chart.style.display = "block";
+    const width = Math.max(
+        100,
+        endTime * scale
+    );
 
-    const sortedSegments = [...segments].sort(
+    chart.style.width =
+        `${width}px`;
+
+    chart.style.minWidth =
+        `${width}px`;
+
+    let cursor = 0;
+
+    const sorted = [...segments].sort(
         (a, b) => a.start - b.start
     );
 
-    let currentTime = 0;
+    sorted.forEach(segment => {
 
-    sortedSegments.forEach(segment => {
-        if (
-            !Number.isFinite(segment.start) ||
-            !Number.isFinite(segment.end) ||
-            segment.end <= segment.start
-        ) {
-            return;
-        }
+        if (segment.start > cursor) {
 
-        if (segment.start > currentTime) {
-            const idleBlock = createIdleBlock(
-                currentTime,
-                segment.start,
-                scale
+            chart.appendChild(
+                createIdleBlock(
+                    segment.start - cursor,
+                    scale
+                )
             );
-
-            idleBlock.style.position = "absolute";
-
-            chart.appendChild(idleBlock);
         }
 
-        const processBlock = createProcessBlock(
-            segment,
-            scale
+        chart.appendChild(
+            createGanttBlock(
+                segment,
+                scale
+            )
         );
 
-        processBlock.style.position = "absolute";
-
-        chart.appendChild(processBlock);
-
-        currentTime = Math.max(
-            currentTime,
+        cursor = Math.max(
+            cursor,
             segment.end
         );
     });
 
-    if (currentTime < endTime) {
-        const idleBlock = createIdleBlock(
-            currentTime,
-            endTime,
-            scale
+    if (cursor < endTime) {
+
+        chart.appendChild(
+            createIdleBlock(
+                endTime - cursor,
+                scale
+            )
         );
-
-        idleBlock.style.position = "absolute";
-
-        chart.appendChild(idleBlock);
     }
 
-    wrapper.appendChild(chart);
-
-    renderTimelineAxis(
-        wrapper,
-        endTime,
-        scale
+    const track = createElement(
+        "div",
+        "gantt-track-wrapper"
     );
 
-    row.append(label, wrapper);
+    track.appendChild(chart);
 
-    container.appendChild(row);
+    row.append(
+        label,
+        track
+    );
+
+    return row;
 }
 
-/* ---------- GLAVNA FUNKCIJA ---------- */
+/* =========================================
+   MAIN GANTT RENDER
+   ========================================= */
 
-export function renderGantt(timelines) {
-    const container = document.getElementById(
-        "ganttChartsContainer"
-    );
+export function renderGantt(
+    timelines,
+    onZoomChange
+) {
 
     const section = document.getElementById(
         "ganttSection"
     );
 
-    if (!container || !section) {
+    const container = document.getElementById(
+        "ganttChartsContainer"
+    );
+
+    const scrollContainer = document.getElementById(
+        "ganttScrollContainer"
+    );
+
+    if (!section || !container) {
         return;
     }
 
-    container.innerHTML = "";
+    /* SAVE SCROLL POSITION */
 
-    const segments = getAllSegments(timelines);
+    const previousScroll = scrollContainer
+        ? scrollContainer.scrollLeft
+        : 0;
 
-    if (!segments.length) {
-        section.hidden = false;
-        renderEmptyGantt(container);
+    /* COLLECT SEGMENTS */
+
+    const allSegments = Object.values(
+        timelines
+    ).flat();
+
+    container.replaceChildren();
+
+    section.hidden = false;
+
+    if (!allSegments.length) {
+
+        const empty = createElement(
+            "div",
+            "gantt-empty-message",
+            getTranslation("noProc")
+        );
+
+        container.appendChild(empty);
+
         return;
     }
+
+    /* CALCULATE END TIME */
 
     const endTime = Math.max(
-        ...segments.map(segment => segment.end),
+        ...allSegments.map(
+            segment => segment.end
+        ),
         1
     );
 
-    // Najmanje 40px po vremenskoj jedinici.
-    // Kod dugih simulacija prikaz ostaje skrolabilan.
-    const scale = endTime <= 50
-        ? 40
-        : Math.max(12, 2000 / endTime);
+    /* SAFE SCALE */
 
-    const processIds = [
-        ...new Set(segments.map(segment => segment.id))
+    const scale = calculateScale(endTime);
+
+    /* PROCESS IDS */
+
+    const ids = [
+        ...new Set(
+            allSegments.map(
+                segment => segment.id
+            )
+        )
     ];
 
-    renderLegend(container, processIds);
+    /* LEGEND */
+
+    container.appendChild(
+        createLegend(ids)
+    );
+
+    /* ZOOM */
+
+    container.appendChild(
+        createZoomControls(onZoomChange)
+    );
+
+    /* SHARED TIMELINE */
+
+    container.appendChild(
+        createTimeline(
+            endTime,
+            scale
+        )
+    );
+
+    /* CPU ROWS */
 
     Object.entries(timelines).forEach(
-        ([cpuName, cpuSegments]) => {
-            renderCpuRow(
-                container,
+        ([cpuName, segments]) => {
+
+            const row = createCpuRow(
                 cpuName,
-                cpuSegments,
+                segments,
                 endTime,
                 scale
             );
+
+            container.appendChild(row);
         }
     );
 
-    section.hidden = false;
+    /* RESTORE SHARED SCROLL */
+
+    if (scrollContainer) {
+
+        scrollContainer.scrollLeft =
+            previousScroll;
+    }
 }

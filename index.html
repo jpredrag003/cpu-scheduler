@@ -1,5 +1,7 @@
+
 <!DOCTYPE html>
 <html lang="sr" data-theme="dark" data-lang="sr">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,45 +14,58 @@
     <title>CPU Scheduling Simulator</title>
 
     <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=2">
 
-    <!-- Lokalna KaTeX biblioteka -->
-    <link rel="stylesheet" href="vendor/katex/katex.min.css">
-
-    <script defer src="vendor/katex/katex.min.js"></script>
-    <script type="module" src="js/app.js"></script>
+    <script type="module" src="js/main.js"></script>
 </head>
 
 <body>
-<main class="container">
 
-    <nav class="top-controls" aria-label="Display settings">
+<main class="container" id="mainContent">
+
+    <!-- NAVIGACIJA -->
+
+    <nav class="top-controls"
+         aria-label="Podešavanja prikaza"
+         data-i18n-aria="displaySettings">
 
         <button class="top-btn"
                 id="langToggleBtn"
                 type="button"
-                aria-label="Change language">
+                aria-label="Promeni jezik"
+                data-i18n-aria="changeLanguage">
+
             <span id="langText">EN</span>
+
         </button>
 
         <button class="top-btn"
                 id="themeToggleBtn"
                 type="button"
-                aria-label="Change theme"
+                aria-label="Promeni temu"
+                data-i18n-aria="changeTheme"
                 aria-pressed="false">
+
             <span id="themeIcon" aria-hidden="true">☀️</span>
+
         </button>
 
     </nav>
 
-    <header id="mainContent">
+    <!-- ZAGLAVLJE -->
+
+    <header>
 
         <h1 data-i18n="mainTitle">
-            Simulator CPU Raspoređivanja
+            Simulator CPU raspoređivanja
         </h1>
 
-        <p class="desc" id="algoDesc"
+        <p class="desc"
+           id="algoDesc"
            data-i18n="defaultDescription">
+
             Izaberite algoritam i arhitekturu sistema.
+
         </p>
 
     </header>
@@ -63,161 +78,217 @@
         <h2 class="section-title"
             id="configHeading"
             data-i18n="configTitle">
+
             ⚙️ Konfiguracija sistema i procesa
+
         </h2>
 
-        <div class="input-section">
+        <form id="processForm" novalidate>
 
-            <div class="input-group">
-                <label for="systemType" data-i18n="lblArch">
-                    Arhitektura
-                </label>
+            <div class="input-section">
 
-                <select id="systemType">
-                    <option value="SINGLE" data-i18n="optSingle">
-                        Jednoprocesorski
-                    </option>
+                <!-- ARHITEKTURA -->
 
-                    <option value="SMP" selected data-i18n="optSmp">
-                        SMP (Simetrični)
-                    </option>
+                <div class="input-group">
 
-                    <option value="ASYMMETRIC" data-i18n="optAsym">
-                        Asimetrični (Master-Slave)
-                    </option>
-                </select>
+                    <label for="systemType" data-i18n="lblArch">
+                        Arhitektura
+                    </label>
+
+                    <select id="systemType">
+
+                        <option value="SINGLE" data-i18n="optSingle">
+                            Jednoprocesorski
+                        </option>
+
+                        <option value="SMP" selected data-i18n="optSmp">
+                            SMP (Simetrični)
+                        </option>
+
+                        <option value="ASYMMETRIC" data-i18n="optAsym">
+                            Asimetrični (Master-Slave)
+                        </option>
+
+                    </select>
+
+                </div>
+
+                <!-- BROJ PROCESORA -->
+
+                <div class="input-group" id="cpuCountGroup">
+
+                    <label for="cpuCountInput" data-i18n="lblCpuCount">
+                        Broj procesora
+                    </label>
+
+                    <input type="number"
+                           id="cpuCountInput"
+                           min="2"
+                           max="8"
+                           step="1"
+                           value="2"
+                           aria-describedby="cpuCountError">
+
+                    <small class="field-error"
+                           id="cpuCountError"></small>
+
+                </div>
+
+                <!-- ALGORITAM -->
+
+                <div class="input-group">
+
+                    <label for="algorithmSelect" data-i18n="lblAlgo">
+                        Algoritam
+                    </label>
+
+                    <select id="algorithmSelect">
+
+                        <option value="FCFS">FCFS</option>
+                        <option value="SJF">SJF</option>
+                        <option value="RR">Round Robin (RR)</option>
+                        <option value="RMS">Rate Monotonic (RMS)</option>
+                        <option value="EDF">Earliest Deadline First (EDF)</option>
+
+                    </select>
+
+                </div>
+
+                <!-- KVANTUM -->
+
+                <div class="input-group"
+                     id="quantumGroup"
+                     hidden>
+
+                    <label for="quantumInput" data-i18n="lblQuantum">
+                        Kvantum (Q)
+                    </label>
+
+                    <input type="number"
+                           id="quantumInput"
+                           min="1"
+                           step="1"
+                           value="2"
+                           aria-describedby="quantumError">
+
+                    <small class="field-error"
+                           id="quantumError"></small>
+
+                </div>
+
+                <!-- VREME DOLASKA -->
+
+                <div class="input-group">
+
+                    <label for="arrivalTime" data-i18n="lblArrival">
+                        Vreme dolaska
+                    </label>
+
+                    <input type="number"
+                           id="arrivalTime"
+                           min="0"
+                           step="1"
+                           value="0"
+                           aria-describedby="arrivalError">
+
+                    <small class="field-error"
+                           id="arrivalError"></small>
+
+                </div>
+
+                <!-- VREME IZVRŠAVANJA -->
+
+                <div class="input-group">
+
+                    <label for="burstTime" data-i18n="lblBurst">
+                        Vreme izvršavanja
+                    </label>
+
+                    <input type="number"
+                           id="burstTime"
+                           min="1"
+                           step="1"
+                           value="5"
+                           aria-describedby="burstError">
+
+                    <small class="field-error"
+                           id="burstError"></small>
+
+                </div>
+
+                <!-- PERIOD -->
+
+                <div class="input-group"
+                     id="periodGroup"
+                     hidden>
+
+                    <label for="periodInput" data-i18n="lblPeriod">
+                        Period (T)
+                    </label>
+
+                    <input type="number"
+                           id="periodInput"
+                           min="1"
+                           step="1"
+                           value="10"
+                           aria-describedby="periodError">
+
+                    <small class="field-error"
+                           id="periodError"></small>
+
+                </div>
+
+                <!-- RELATIVNI ROK -->
+
+                <div class="input-group"
+                     id="deadlineGroup"
+                     hidden>
+
+                    <label for="deadlineInput" data-i18n="lblDeadline">
+                        Relativni rok (D)
+                    </label>
+
+                    <input type="number"
+                           id="deadlineInput"
+                           min="1"
+                           step="1"
+                           value="10"
+                           aria-describedby="deadlineError">
+
+                    <small class="field-error"
+                           id="deadlineError"></small>
+
+                </div>
+
             </div>
 
-            <div class="input-group" id="cpuCountGroup">
-                <label for="cpuCountInput" data-i18n="lblCpuCount">
-                    Broj procesora
-                </label>
+            <!-- DUGMAD -->
 
-                <input type="number"
-                       id="cpuCountInput"
-                       min="2"
-                       max="8"
-                       step="1"
-                       value="2">
+            <div class="btn-container">
 
-                <small class="field-error"
-                       id="cpuCountError"
-                       aria-live="polite"></small>
+                <button class="btn-danger"
+                        id="resetProcessesBtn"
+                        type="button"
+                        data-i18n="btnReset">
+
+                    Resetuj sve
+
+                </button>
+
+                <button class="action-btn"
+                        id="addProcessBtn"
+                        type="submit"
+                        data-i18n="btnAdd">
+
+                    Dodaj proces
+
+                </button>
+
             </div>
 
-            <div class="input-group">
-                <label for="algorithmSelect" data-i18n="lblAlgo">
-                    Algoritam
-                </label>
+        </form>
 
-                <select id="algorithmSelect">
-                    <option value="FCFS">FCFS</option>
-                    <option value="SJF">SJF</option>
-                    <option value="RR">Round Robin (RR)</option>
-                    <option value="RMS">Rate Monotonic (RMS)</option>
-                    <option value="EDF">Earliest Deadline First (EDF)</option>
-                </select>
-            </div>
-
-            <div class="input-group" id="quantumGroup" hidden>
-                <label for="quantumInput" data-i18n="lblQuantum">
-                    Kvantum (Q)
-                </label>
-
-                <input type="number"
-                       id="quantumInput"
-                       min="1"
-                       step="1"
-                       value="2">
-
-                <small class="field-error"
-                       id="quantumError"
-                       aria-live="polite"></small>
-            </div>
-
-            <div class="input-group">
-                <label for="arrivalTime" data-i18n="lblArrival">
-                    Vreme dolaska
-                </label>
-
-                <input type="number"
-                       id="arrivalTime"
-                       min="0"
-                       step="1"
-                       value="0">
-
-                <small class="field-error"
-                       id="arrivalError"
-                       aria-live="polite"></small>
-            </div>
-
-            <div class="input-group">
-                <label for="burstTime" data-i18n="lblBurst">
-                    Vreme izvršavanja
-                </label>
-
-                <input type="number"
-                       id="burstTime"
-                       min="1"
-                       step="1"
-                       value="5">
-
-                <small class="field-error"
-                       id="burstError"
-                       aria-live="polite"></small>
-            </div>
-
-            <div class="input-group" id="periodGroup" hidden>
-                <label for="periodInput" data-i18n="lblPeriod">
-                    Period (T)
-                </label>
-
-                <input type="number"
-                       id="periodInput"
-                       min="1"
-                       step="1"
-                       value="10">
-
-                <small class="field-error"
-                       id="periodError"
-                       aria-live="polite"></small>
-            </div>
-
-            <div class="input-group" id="deadlineGroup" hidden>
-                <label for="deadlineInput" data-i18n="lblDeadline">
-                    Relativni rok (D)
-                </label>
-
-                <input type="number"
-                       id="deadlineInput"
-                       min="1"
-                       step="1"
-                       value="10">
-
-                <small class="field-error"
-                       id="deadlineError"
-                       aria-live="polite"></small>
-            </div>
-
-        </div>
-
-        <div class="btn-container">
-
-            <button class="btn-danger"
-                    id="resetProcessesBtn"
-                    type="button"
-                    data-i18n="btnReset">
-                Resetuj sve
-            </button>
-
-            <button class="action-btn"
-                    id="addProcessBtn"
-                    type="button"
-                    data-i18n="btnAdd">
-                Dodaj proces
-            </button>
-
-        </div>
+        <!-- GLOBALNA PORUKA O GREŠCI -->
 
         <div id="errorMessage"
              class="error-message"
@@ -236,14 +307,20 @@
         <h2 class="section-title"
             id="tableHeading"
             data-i18n="tableTitle">
+
             📋 Pregled procesa i statistika
+
         </h2>
+
+        <!-- PRAZNO STANJE -->
 
         <div id="emptyState"
              class="empty-state"
              hidden>
 
-            <div class="empty-icon" aria-hidden="true">📋</div>
+            <div class="empty-icon" aria-hidden="true">
+                📋
+            </div>
 
             <h3 data-i18n="noProc">
                 Nema unetih procesa.
@@ -255,33 +332,50 @@
 
         </div>
 
+        <!-- TABELA -->
+
         <div class="table-responsive"
              role="region"
-             aria-label="Process table"
+             aria-label="Tabela procesa"
+             data-i18n-aria="processTable"
              tabindex="0">
 
             <table id="processTable">
 
                 <caption class="visually-hidden"
                          data-i18n="tableCaption">
+
                     Pregled procesa i rezultata simulacije.
+
                 </caption>
 
                 <thead>
+
                     <tr>
-                        <th scope="col" data-i18n="thProc">Proces</th>
-                        <th scope="col" data-i18n="thArrival">Dolazak</th>
-                        <th scope="col" data-i18n="thBurst">Izvršavanje</th>
+
+                        <th scope="col" data-i18n="thProc">
+                            Proces
+                        </th>
+
+                        <th scope="col" data-i18n="thArrival">
+                            Dolazak
+                        </th>
+
+                        <th scope="col" data-i18n="thBurst">
+                            Izvršavanje
+                        </th>
 
                         <th scope="col"
                             id="thPeriod"
-                            data-i18n="thPeriod">
+                            data-i18n="thPeriod"
+                            hidden>
                             Period
                         </th>
 
                         <th scope="col"
                             id="thDeadline"
-                            data-i18n="thDeadline">
+                            data-i18n="thDeadline"
+                            hidden>
                             Rok
                         </th>
 
@@ -299,14 +393,17 @@
 
                         <th scope="col"
                             id="thRealTimeStatus"
-                            data-i18n="thStatus">
+                            data-i18n="thStatus"
+                            hidden>
                             Status roka
                         </th>
 
                         <th scope="col" data-i18n="thAction">
                             Akcija
                         </th>
+
                     </tr>
+
                 </thead>
 
                 <tbody id="processTableBody"></tbody>
@@ -315,7 +412,7 @@
 
         </div>
 
-        <!-- REZULTATI -->
+        <!-- REZIME -->
 
         <section class="results-summary"
                  id="summarySection"
@@ -323,6 +420,7 @@
                  hidden>
 
             <p id="avgTurnaround"></p>
+
             <p id="avgWaiting"></p>
 
         </section>
@@ -348,25 +446,37 @@
 
     <!-- GANTT DIJAGRAM -->
 
+
     <section class="card-section"
-             id="ganttSection"
-             aria-labelledby="ganttHeading"
-             hidden>
+            id="ganttSection"
+            aria-labelledby="ganttHeading"
+            hidden>
 
         <h2 class="section-title"
             id="ganttHeading"
             data-i18n="ganttTitle">
+
             📊 Gantt dijagram izvršavanja
+
         </h2>
 
-        <div id="ganttChartsContainer"
-             class="gantt-container"
-             aria-live="polite">
+        <div class="gantt-scroll-container"
+            id="ganttScrollContainer"
+            tabindex="0"
+            role="region"
+            aria-label="Gantt dijagram svih procesora">
+
+            <div id="ganttChartsContainer"
+                class="gantt-container"
+                aria-live="polite">
+            </div>
+
         </div>
 
     </section>
 
-    <!-- STATUS -->
+
+    <!-- STATUS ZA ČITAČE EKRANA -->
 
     <div id="statusMessage"
          class="visually-hidden"
@@ -376,5 +486,6 @@
     </div>
 
 </main>
+
 </body>
 </html>
